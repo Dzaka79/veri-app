@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PENS MART - Pemindai Barcode</title>
+
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px 15px;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 450px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 4px 15px #00000010;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .product-name {
+            font-size: 25px;
+            font-weight: bold;
+            margin-top: 30px;
+        }
+
+        .price {
+            font-size: 36px;
+            font-weight: bold;
+            color: #16a34a;
+            margin: 15px 0;
+        }
+
+        .button {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            background: #2563eb;
+            color: white;
+            font-size: 15px;
+            font-family: Arial, sans-serif;
+            cursor: pointer;
+        }
+
+        .button.secondary {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+
+        .note {
+            color: #64748b;
+            font-size: 12px;
+            margin-top: 25px;
+        }
+
+        .product-image {
+            width: 180px;
+            height: 180px;
+            object-fit: contain;
+            border-radius: 12px;
+            margin: 20px auto;
+            display: block;
+            background: #f8fafc;
+        }
+
+        #reader {
+            width: 100%;
+            margin-top: 15px;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .scan-status {
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .raw-code {
+            font-family: monospace;
+            font-size: 13px;
+            word-break: break-all;
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 10px;
+            margin-top: 15px;
+            color: #334155;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="card" id="scan-page">
+        <h1> PENS-MART </h1>
+        <p class="subtitle">Scanner Barcode Produk</p>
+
+        <div id="reader"></div>
+        <p class="scan-status" id="scan-status">Arahkan kamera ke barcode…</p>
+
+        <button class="button secondary" id="upload-btn">
+            Scan dari Gambar
+        </button>
+        <input type="file" id="upload-input" accept="image/*" class="hidden">
+    </div>
+
+    <div class="card hidden" id="product-page">
+        <h1> PENS-MART </h1>
+        <p class="subtitle">Informasi Harga Produk</p>
+
+        <div class="product-name" id="name"></div>
+        <img class="product-image" id="image" src="" alt="Foto Produk">
+        <div class="price" id="price"></div>
+
+        <p class="subtitle">Terima kasih telah berbelanja!</p>
+
+        <button class="button" id="rescan-btn">Scan Lagi</button>
+    </div>
+
+    <div class="card hidden" id="notfound-page">
+        <h1> Produk Tidak Ditemukan</h1>
+        <p class="subtitle">Barcode tidak valid atau produk belum tersedia.</p>
+
+        <div class="raw-code" id="raw-code"></div>
+
+        <button class="button" id="rescan-btn-2">Scan Lagi</button>
+    </div>
+
+    <p class="note" style="text-align:center">
+        Harga dapat berubah sewaktu-waktu.
+    </p>
+
+</div>
+
+<script src="products.js"></script>
+<script>
+    const scanPage = document.getElementById("scan-page");
+    const productPage = document.getElementById("product-page");
+    const notFoundPage = document.getElementById("notfound-page");
+    const scanStatus = document.getElementById("scan-status");
+    const rawCode = document.getElementById("raw-code");
+    const uploadInput = document.getElementById("upload-input");
+
+    let scanner = null;
+    let scanning = false;
+
+    function showPage(page) {
+        [scanPage, productPage, notFoundPage].forEach(p =>
+            p.classList.add("hidden"));
+        page.classList.remove("hidden");
+    }
+
+    function findProductFromText(text) {
+        try {
+            const url = new URL(text);
+            const id = url.searchParams.get("id");
+            if (id && products[id]) {
+                return products[id];
+            }
+        } catch (e) {
+            // Bukan URL — coba cocokkan langsung dengan id produk
+            if (products[text]) {
+                return products[text];
+            }
+        }
+        return null;
+    }
+
+    function showProduct(product) {
+        stopScanner();
+
+        document.getElementById("name").textContent = product.name;
+        document.getElementById("image").src = product.image;
+        document.getElementById("image").alt = product.name;
+        document.getElementById("price").textContent =
+            "Rp" + product.price.toLocaleString("id-ID");
+
+        showPage(productPage);
+    }
+
+    function showNotFound(text) {
+        stopScanner();
+        rawCode.textContent = text;
+        showPage(notFoundPage);
+    }
+
+    function onScanSuccess(decodedText) {
+        const product = findProductFromText(decodedText);
+        if (product) {
+            showProduct(product);
+        } else {
+            showNotFound(decodedText);
+        }
+    }
+
+    async function startScanner() {
+        showPage(scanPage);
+        scanStatus.textContent = "Arahkan kamera ke barcode…";
+
+        if (scanning) {
+            return;
+        }
+
+        scanner = new Html5Qrcode("reader");
+        const config = {
+            fps: 10,
+            qrbox: { width: 280, height: 160 },
+            formatsToSupport: [
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.UPC_A
+            ]
+        };
+
+        try {
+            await scanner.start(
+                { facingMode: "environment" },
+                config,
+                onScanSuccess,
+                () => {}
+            );
+            scanning = true;
+        } catch (err) {
+            scanStatus.textContent =
+                "Kamera tidak tersedia. Gunakan tombol " +
+                "\"Pindai dari Gambar\".";
+        }
+    }
+
+    async function stopScanner() {
+        if (scanner && scanning) {
+            try {
+                await scanner.stop();
+                scanner.clear();
+            } catch (e) {
+                // Scanner sudah berhenti
+            }
+            scanning = false;
+        }
+    }
+
+    async function scanFromFile(file) {
+        stopScanner();
+        scanStatus.textContent = "Memindai gambar…";
+        showPage(scanPage);
+
+        try {
+            if (!scanner) {
+                scanner = new Html5Qrcode("reader");
+            }
+            const result = await scanner.scanFile(file, false);
+            onScanSuccess(result);
+        } catch (e) {
+            scanStatus.textContent =
+                "Barcode tidak terbaca dari gambar tersebut.";
+        } finally {
+            uploadInput.value = "";
+        }
+    }
+
+    document.getElementById("upload-btn").addEventListener("click", () =>
+        uploadInput.click());
+
+    uploadInput.addEventListener("change", () => {
+        if (uploadInput.files && uploadInput.files[0]) {
+            scanFromFile(uploadInput.files[0]);
+        }
+    });
+
+    document.getElementById("rescan-btn")
+        .addEventListener("click", startScanner);
+    document.getElementById("rescan-btn-2")
+        .addEventListener("click", startScanner);
+
+    startScanner();
+</script>
+
+</body>
+</html>

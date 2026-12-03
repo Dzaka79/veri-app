@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PENS-MART - Harga Produk</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px 15px;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 450px;
+            margin: auto;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 4px 15px #00000010;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .product-name {
+            font-size: 25px;
+            font-weight: bold;
+            margin-top: 30px;
+        }
+
+        .price {
+            font-size: 36px;
+            font-weight: bold;
+            color: #16a34a;
+            margin: 15px 0;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 20px;
+            color: #2563eb;
+            text-decoration: none;
+        }
+
+        .qr-list {
+            display: grid;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .qr-item {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .qr-code {
+            display: flex;
+            justify-content: center;
+            margin: 15px;
+            overflow-x: auto;
+        }
+
+        .qr-code svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .qr-item p {
+            font-weight: bold;
+        }
+
+        .note {
+            color: #64748b;
+            font-size: 12px;
+            margin-top: 25px;
+        }
+
+        .product-image {
+            width: 180px;
+            height: 180px;
+            object-fit: contain;
+            border-radius: 12px;
+            margin: 20px auto;
+            display: block;
+            background: #f8fafc;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <div class="card" id="product-page">
+        <h1> PENS-MART </h1>
+        <p class="subtitle">Informasi Harga Produk</p>
+
+        <div class="product-name" id="name"></div>
+        <img class="product-image" id="image" src="" alt="Foto Produk">
+        <div class="price" id="price"></div>
+
+        <p class="subtitle">Terima kasih telah berbelanja!</p>
+    </div>
+
+    <div id="qr-page" style="display:none">
+        <div class="card">
+            <h1> PENS-MART </h1>
+            <p class="subtitle">Daftar Barcode Produk</p>
+        </div>
+        <div class="qr-list" id="qr-list"></div>
+    </div>
+
+    <p class="note" style="text-align:center">
+        Harga dapat berubah sewaktu-waktu.
+    </p>
+
+</div>
+
+<script src="products.js"></script>
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("id");
+
+    const productPage = document.getElementById("product-page");
+    const qrPage = document.getElementById("qr-page");
+
+    if (id && products[id]) {
+
+        // Menampilkan harga produk
+        const product = products[id];
+
+        document.getElementById("name").textContent =
+            product.name;
+        document.getElementById("image").src =
+            product.image;
+        document.getElementById("image").alt =
+            product.name;
+        document.getElementById("price").textContent =
+            "Rp" + product.price.toLocaleString("id-ID");
+
+    } else if (id) {
+
+        productPage.innerHTML = `
+            <h1>Produk Tidak Ditemukan</h1>
+            <p class="subtitle">Barcode tidak valid atau produk belum tersedia.</p>
+            <a href="${location.pathname}" class="back">Kembali</a>
+        `;
+
+    } else {
+
+        productPage.style.display = "none";
+        qrPage.style.display = "block";
+
+        const qrList = document.getElementById("qr-list");
+
+        Object.entries(products).forEach(([id, product]) => {
+
+            const item = document.createElement("div");
+            item.className = "qr-item";
+
+            const title = document.createElement("p");
+            title.textContent = product.name;
+
+            const price = document.createElement("p");
+            price.textContent =
+                "Rp" + product.price.toLocaleString("id-ID");
+
+            const barcode = document.createElement("div");
+            barcode.className = "qr-code";
+
+            const svg = document.createElementNS(
+                "http://www.w3.org/2000/svg", "svg");
+
+            item.append(title, price, barcode);
+            barcode.appendChild(svg);
+            qrList.appendChild(item);
+
+            JsBarcode(svg, id, {
+                format: "CODE128",
+                width: 2,
+                height: 80,
+                margin: 10,
+                fontSize: 14,
+                background: "#ffffff",
+                lineColor: "#000000"
+            });
+        });
+    }
+</script>
+
+</body>
+</html>
